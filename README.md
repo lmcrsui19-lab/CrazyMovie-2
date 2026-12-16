@@ -1,14 +1,13 @@
 # CrazyMovie2
 
-Static movie-show page with a Cloudflare Pages Function for emailing show details through Resend.
+Static, responsive movie-show page for CrazyMovie 2 at KPS Gardens.
 
-## Email setup
+## Run locally
 
-1. Create a Resend account and verify a sender domain/address.
-2. Deploy this repository with Cloudflare Pages. Set the build output directory to `.`; no build command is needed. The function in `functions/api/send-ticket.js` handles `/api/send-ticket`.
-3. In the Pages project settings, add these environment variables:
-   - `RESEND_API_KEY`: the Resend API key (keep it server-side; never put it in `index.html`).
-   - `TICKETS_FROM_EMAIL`: a sender address authorized by Resend, such as `CrazyMovie2 <tickets@your-verified-domain.example>`.
-4. Redeploy after adding or changing environment variables.
+Open `index.html` in a browser, or serve this folder with `python3 -m http.server`.
 
-The email sends the screening details to the customer. It does not create or confirm a reservation, and this site does not store bookings. KPS Gardens must confirm availability separately. Add Cloudflare rate limiting or bot protection before promoting the public endpoint; the function's in-memory limit is only best-effort.
+## Deploy on Cloudflare Pages
+
+Connect this GitHub repository to Cloudflare Pages, use the `main` branch, leave the build command empty, and set the build output directory to `.`. The poster is included as `poster.png`.
+
+The booking form opens a printable ticket preview in a new tab. It does not email, save, or confirm a reservation. The ticket payment is LKR 20 at the location; customers should confirm availability with KPS Gardens.
