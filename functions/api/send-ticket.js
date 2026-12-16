@@ -2,31 +2,46 @@ const recentEmailRequests = [];
 const rateLimitWindowMs = 15 * 60 * 1000;
 const maxRequestsPerWindow = 20;
 
-module.exports = async function handler(request, response) {
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
   if (request.method !== "POST") {
-    response.setHeader("Allow", "POST");
-    return response.status(405).json({ error: "Method not allowed." });
+    return jsonResponse({ error: "Method not allowed." }, 405);
   }
 
-  const { RESEND_API_KEY, TICKETS_FROM_EMAIL } = process.env;
-  if (!RESEND_API_KEY || !TICKETS_FROM_EMAIL) {
-    return response.status(503).json({ error: "Email delivery is not configured yet." });
+  if (!env.RESEND_API_KEY || !env.TICKETS_FROM_EMAIL) {
+    return jsonResponse({ error: "Email delivery is not configured yet." }, 503);
   }
 
-  const body = request.body;
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: "Please submit valid booking details." }, 400);
+  }
+
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return response.status(400).json({ error: "Please submit valid booking details." });
+    return jsonResponse({ error: "Please submit valid booking details." }, 400);
   }
 
   if (typeof body.website === "string" && body.website.trim()) {
-    return response.status(202).json({ ok: true });
+    return jsonResponse({ ok: true }, 202);
   }
 
   const name = typeof body.name === "string" ? body.name.trim() : "";
   const email = typeof body.email === "string" ? body.email.trim() : "";
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   if (name.length < 2 || name.length > 80 || !validEmail || email.length > 254) {
-    return response.status(400).json({ error: "Enter a valid name and email address." });
+    return jsonResponse({ error: "Enter a valid name and email address." }, 400);
   }
 
   const now = Date.now();
@@ -34,7 +49,7 @@ module.exports = async function handler(request, response) {
     recentEmailRequests.shift();
   }
   if (recentEmailRequests.length >= maxRequestsPerWindow) {
-    return response.status(429).json({ error: "Too many requests. Please try again in a few minutes." });
+    return jsonResponse({ error: "Too many requests. Please try again in a few minutes." }, 429);
   }
   recentEmailRequests.push(now);
 
@@ -73,11 +88,11 @@ module.exports = async function handler(request, response) {
     const providerResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        from: TICKETS_FROM_EMAIL,
+        from: env.TICKETS_FROM_EMAIL,
         to: [email],
         subject: "CrazyMovie 2 — show details",
         text,
@@ -87,12 +102,12 @@ module.exports = async function handler(request, response) {
 
     if (!providerResponse.ok) {
       console.error("Resend email request failed with status", providerResponse.status);
-      return response.status(502).json({ error: "The email service couldn’t send your message. Please try again later." });
+      return jsonResponse({ error: "The email service couldn’t send your message. Please try again later." }, 502);
     }
 
-    return response.status(200).json({ ok: true });
+    return jsonResponse({ ok: true });
   } catch (error) {
     console.error("Resend email request failed", error.message);
-    return response.status(502).json({ error: "The email service is temporarily unavailable. Please try again later." });
+    return jsonResponse({ error: "The email service is temporarily unavailable. Please try again later." }, 502);
   }
-};
+}
